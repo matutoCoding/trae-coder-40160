@@ -1,0 +1,210 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  padding: $spacing-xl $page-padding;
+  background: linear-gradient(180deg, $color-primary 0%, $color-bg-page 40%);
+}
+
+.successIcon {
+  width: 160rpx;
+  height: 160rpx;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: $radius-round;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: $spacing-xl auto;
+  border: 6rpx solid rgba(255, 255, 255, 0.4);
+}
+
+.successIconText {
+  font-size: 80rpx;
+  color: $color-text-white;
+  font-family: 'STKaiti', serif;
+}
+
+.successTitle {
+  text-align: center;
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-bold;
+  color: $color-text-white;
+  margin-bottom: $spacing-xs;
+}
+
+.successSubtitle {
+  text-align: center;
+  font-size: $font-size-md;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: $spacing-xl;
+}
+
+.ticketCard {
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  padding: $spacing-xl;
+  box-shadow: 0 8rpx 32rpx rgba(0, 0, 0, 0.1);
+  margin-bottom: $spacing-lg;
+  position: relative;
+  overflow: hidden;
+}
+
+.ticketCard::before,
+.ticketCard::after {
+  content: '';
+  position: absolute;
+  width: 40rpx;
+  height: 40rpx;
+  background: $color-primary;
+  border-radius: $radius-round;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ticketCard::before {
+  left: -20rpx;
+  background: $color-bg-page;
+}
+
+.ticketCard::after {
+  right: -20rpx;
+  background: $color-bg-page;
+}
+
+.ticketNumber {
+  text-align: center;
+  font-size: 96rpx;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  font-family: 'STKaiti', serif;
+  letter-spacing: 8rpx;
+  margin-bottom: $spacing-xs;
+}
+
+.ticketType {
+  text-align: center;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  margin-bottom: $spacing-lg;
+}
+
+.divider {
+  height: 2rpx;
+  background: $color-divider;
+  margin: $spacing-md 0;
+  position: relative;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  position: absolute;
+  width: 24rpx;
+  height: 24rpx;
+  background: $color-bg-page;
+  border-radius: $radius-round;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.divider::before {
+  left: -56rpx;
+}
+
+.divider::after {
+  right: -56rpx;
+}
+
+.infoList {
+  padding: $spacing-md 0;
+}
+
+.infoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-sm 0;
+}
+
+.infoLabel {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.infoValue {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.tipCard {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, rgba(212, 175, 55, 0.03) 100%);
+  border: 2rpx solid rgba(212, 175, 55, 0.2);
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-xl;
+}
+
+.tipTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-gold;
+  margin-bottom: $spacing-sm;
+}
+
+.tipText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  line-height: 1.8;
+}
+
+.highlight {
+  color: $color-primary;
+  font-weight: $font-weight-semibold;
+}
+
+.buttonGroup {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.secondaryBtn {
+  flex: 1;
+  height: $button-height-lg;
+  background: $color-bg-card;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:active {
+    background: $color-bg-hover;
+  }
+}
+
+.secondaryBtnText {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+}
+
+.primaryBtn {
+  flex: 1;
+  height: $button-height-lg;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6rpx 20rpx rgba(200, 16, 46, 0.25);
+
+  &:active {
+    opacity: 0.9;
+  }
+}
+
+.primaryBtnText {
+  font-size: $font-size-md;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}

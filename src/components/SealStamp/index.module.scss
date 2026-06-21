@@ -1,0 +1,39 @@
+@use '@/styles/variables.scss' as *;
+
+.seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4rpx solid $color-primary;
+  background: linear-gradient(135deg, rgba(200, 16, 46, 0.1) 0%, rgba(200, 16, 46, 0.05) 100%);
+  color: $color-primary;
+  font-weight: $font-weight-bold;
+  font-family: 'STKaiti', 'KaiTi', serif;
+}
+
+.sealSm {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: $radius-sm;
+  font-size: $font-size-sm;
+}
+
+.sealMd {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: $radius-sm;
+  font-size: $font-size-lg;
+}
+
+.sealLg {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: $radius-md;
+  font-size: $font-size-xxl;
+  border-width: 6rpx;
+}
+
+.sealText {
+  color: $color-primary;
+  font-weight: $font-weight-bold;
+}
