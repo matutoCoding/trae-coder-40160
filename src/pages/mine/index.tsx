@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
 import { useApp } from '@/store/AppContext';
 import { formatDateTime } from '@/utils';
@@ -16,18 +16,34 @@ const typeConfig: Record<string, { icon: string; color: string; label: string }>
 };
 
 const MinePage: React.FC = () => {
-  const { queueTickets, scheduleSlots, standbyEntries, sealDrafts, historyRecords, resetToMock } = useApp();
+  const {
+    queueTickets,
+    scheduleSlots,
+    standbyEntries,
+    sealDrafts,
+    historyRecords,
+    servedCount,
+    cancelledCount,
+    releaseExpiredSlots,
+    resetToMock
+  } = useApp();
 
-  const servedCount = queueTickets.filter(t => t.status === 'served').length;
-  const bookedCount = scheduleSlots.filter(s => s.status === 'booked' || s.status === 'completed' || s.status === 'pending').length;
-  const standbyCount = standbyEntries.filter(e => e.status === 'confirmed').length;
+  useDidShow(() => {
+    releaseExpiredSlots();
+  });
+
+  const bookedCount = scheduleSlots.filter(s =>
+    s.status === 'booked' || s.status === 'completed' || s.status === 'pending'
+  ).length;
+  const confirmedStandbyCount = standbyEntries.filter(e => e.status === 'confirmed').length;
   const draftCount = sealDrafts.filter(d => d.status === 'confirmed').length;
-  const cancelledCount = queueTickets.filter(t => t.status === 'cancelled').length;
+  const pendingCount = scheduleSlots.filter(s => s.status === 'pending').length;
+  const notifiedCount = standbyEntries.filter(s => s.status === 'notified').length;
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     Taro.showModal({
       title: '重置演示数据',
-      content: '此操作将清空所有排队、预约、候补等操作记录，恢复到初始演示数据。\n\n确定要重置吗？',
+      content: '此操作将清空所有排队、预约、候补等操作记录，恢复到初始演示数据。\n\n所有本地存储的操作历史也将被清除。\n\n确定要重置吗？',
       confirmText: '确定重置',
       confirmColor: '#C8102E',
       success: (res) => {
@@ -37,7 +53,7 @@ const MinePage: React.FC = () => {
         }
       }
     });
-  };
+  }, [resetToMock]);
 
   return (
     <ScrollView scrollY className={styles.page}>
@@ -47,8 +63,8 @@ const MinePage: React.FC = () => {
             <Text className={styles.avatarText}>印</Text>
           </View>
           <View className={styles.profileDetails}>
-            <Text className={styles.userName}>篆刻爱好者</Text>
-            <Text className={styles.userTitle}>篆刻管理服务端 · 操作历史实时记录</Text>
+            <Text className={styles.userName}>篆刻管理服务端</Text>
+            <Text className={styles.userTitle}>所有操作实时记录 · 本地持久化保存</Text>
           </View>
         </View>
       </View>
@@ -63,7 +79,7 @@ const MinePage: React.FC = () => {
           <Text className={styles.statsLabel}>档期预约</Text>
         </View>
         <View className={styles.statsItem}>
-          <Text className={styles.statsNumber}>{standbyCount}</Text>
+          <Text className={styles.statsNumber}>{confirmedStandbyCount}</Text>
           <Text className={styles.statsLabel}>候补成功</Text>
         </View>
         <View className={styles.statsItem}>
@@ -76,10 +92,17 @@ const MinePage: React.FC = () => {
         <View style={{ flex: 1 }}>
           <Text className={styles.dataStatusTitle}>本地数据状态</Text>
           <Text className={styles.dataStatusDesc}>
-            当前共有 {queueTickets.length} 条排队记录，{scheduleSlots.length} 条排期数据，{standbyEntries.length} 条候补记录
+            当前共有 {queueTickets.length} 条排队记录，{scheduleSlots.length} 条排期，{standbyEntries.length} 条候补，{sealDrafts.length} 条样稿
           </Text>
           {cancelledCount > 0 && (
-            <Text className={styles.dataStatusWarn}>⚠️ {cancelledCount} 条号码因过号3次已作废</Text>
+            <Text className={styles.dataStatusWarn}>
+              ⚠️ {cancelledCount} 条号码因连续过号3次已作废
+            </Text>
+          )}
+          {pendingCount > 0 && (
+            <Text className={styles.dataStatusInfo}>
+              ⏰ {pendingCount} 个预约待确认，{notifiedCount} 位候补待补位
+            </Text>
           )}
         </View>
         <View className={styles.resetBtn} onClick={handleReset}>
@@ -117,7 +140,9 @@ const MinePage: React.FC = () => {
           <View className={styles.historyEmpty}>
             <Text style={{ fontSize: 48, marginBottom: 16 }}>📜</Text>
             <Text className={styles.historyEmptyText}>暂无操作记录</Text>
-            <Text style={{ fontSize: 24, color: '#bbb', marginTop: 8 }}>取号、预约、候补、确认等操作将自动记录</Text>
+            <Text style={{ fontSize: 24, color: '#bbb', marginTop: 8 }}>
+              取号、预约、候补、确认等操作将自动记录
+            </Text>
           </View>
         ) : (
           historyRecords.slice(0, 50).map(record => {

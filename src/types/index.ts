@@ -82,11 +82,10 @@ export interface SealDraft {
 
 export interface HistoryRecord {
   id: string;
-  type: 'queue' | 'booking' | 'standby';
+  type: 'queue' | 'calling' | 'service' | 'missed' | 'schedule' | 'standby' | 'draft';
   title: string;
-  status: string;
-  date: string;
-  details: string;
+  detail?: string;
+  createdAt: string;
 }
 
 export interface CallRecord {

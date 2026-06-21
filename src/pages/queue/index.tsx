@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, ScrollView, Input } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
@@ -11,15 +11,18 @@ const SEAL_TYPES = ['姓名章', '闲章', '收藏章', '引首章', '压角章'
 
 const QueuePage: React.FC = () => {
   const {
-    queueTickets,
     callingTicket,
     currentTicket,
+    waitingTickets,
+    servedCount,
+    cancelledCount,
     takeTicket,
     confirmArrival,
     markMissed,
     callNext,
     releaseExpiredSlots
   } = useApp();
+
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
     customerName: '',
@@ -33,16 +36,14 @@ const QueuePage: React.FC = () => {
     releaseExpiredSlots();
   });
 
-  const waitingTickets = queueTickets.filter(t => t.status === 'waiting');
-  const servedCount = queueTickets.filter(t => t.status === 'served').length;
-  const missedCount = queueTickets.filter(t => t.missCount > 0).length;
-  const cancelledCount = queueTickets.filter(t => t.status === 'cancelled').length;
+  const missedCount = waitingTickets.filter(t => t.missCount > 0).length;
+  const activeCalling = callingTicket && callingTicket.status !== 'served';
 
-  const handleTakeTicket = () => {
+  const handleTakeTicket = useCallback(() => {
     setShowModal(true);
-  };
+  }, []);
 
-  const handleSubmit = () => {
+  const handleSubmit = useCallback(() => {
     if (!formData.customerName.trim()) {
       Taro.showToast({ title: '请输入姓名', icon: 'none' });
       return;
@@ -57,65 +58,85 @@ const QueuePage: React.FC = () => {
     Taro.navigateTo({
       url: `/pages/ticket-result/index?id=${ticket.id}`
     });
-  };
+  }, [formData, takeTicket]);
 
-  const handleConfirmArrival = (ticketId: string) => {
+  const handleConfirmArrival = useCallback((ticketId: string) => {
     Taro.showModal({
       title: '确认到达',
-      content: '确认客户已到达现场？确认后可继续叫下一位。',
+      content: '确认客户已到达现场？确认后叫号区清空，可继续叫下一位。',
+      confirmText: '确认到达',
       success: (res) => {
         if (res.confirm) {
-          confirmArrival(ticketId);
-          Taro.showToast({ title: '已确认', icon: 'success' });
-          setTimeout(() => {
-            if (waitingTickets.length > 0) {
-              Taro.showToast({ title: `还有${waitingTickets.length}人等待，可叫下一位`, icon: 'none', duration: 2000 });
-            }
-          }, 800);
+          const ok = confirmArrival(ticketId);
+          if (ok) {
+            Taro.showToast({ title: '已确认到达', icon: 'success' });
+            setTimeout(() => {
+              if (waitingTickets.length > 0) {
+                Taro.showToast({
+                  title: `还有${waitingTickets.length}人等待，可叫下一位`,
+                  icon: 'none',
+                  duration: 2000
+                });
+              }
+            }, 800);
+          }
         }
       }
     });
-  };
+  }, [confirmArrival, waitingTickets.length]);
 
-  const handleMarkMissed = (ticketId: string) => {
+  const handleMarkMissed = useCallback((ticketId: string) => {
+    const ticket = callingTicket || waitingTickets.find(t => t.id === ticketId);
+    if (!ticket) return;
+
+    const currentMissCount = ticket.missCount + 1;
+    const isCancel = currentMissCount >= 3;
+    const content = isCancel
+      ? `客户未在规定时间到达。\n\n这是第 ${currentMissCount} 次过号，达到 3 次将自动作废，不再进入排队队列。\n\n确认标记过号？`
+      : `客户未在规定时间到达。\n\n这是第 ${currentMissCount} 次过号，将移至队尾重新排队。\n累计 3 次将自动作废。\n\n确认标记过号？`;
+
     Taro.showModal({
-      title: '标记过号',
-      content: '客户未在规定时间到达，是否标记为过号？\n\n• 未满3次：移至队尾重排\n• 已达3次：自动作废',
+      title: isCancel ? '过号将作废' : '标记过号',
+      content,
       confirmText: '确认过号',
+      confirmColor: '#C8102E',
       success: (res) => {
         if (res.confirm) {
           const result = markMissed(ticketId);
           if (result) {
             if (result.status === 'cancelled') {
               Taro.showModal({
-                title: '过号作废',
-                content: `号码 ${result.number} 连续过号${result.missCount}次，已自动作废。\n可点击"叫下一号"继续叫号。`,
+                title: '过号已作废',
+                content: `号码 ${result.number} 连续过号 ${result.missCount} 次，已自动作废。\n\n作废号码不再进入等待队列，需重新取号。`,
                 showCancel: false,
                 confirmText: '知道了'
               });
             } else {
               Taro.showToast({
-                title: `过号·排至队尾(第${result.missCount}次)`,
+                title: `过号·已排至队尾(第${result.missCount}次)`,
                 icon: 'none',
                 duration: 2000
               });
             }
-          } else {
-            Taro.showToast({ title: '已标记过号', icon: 'none' });
           }
         }
       }
     });
-  };
+  }, [callingTicket, waitingTickets, markMissed]);
 
-  const handleCallNext = () => {
-    if (callingTicket && callingTicket.status !== 'served') {
+  const handleCallNext = useCallback(() => {
+    if (activeCalling) {
       Taro.showModal({
         title: '当前正在叫号',
-        content: `号码 ${callingTicket.number} 正在叫号中，请先处理。\n\n确认到达 → 开始服务\n过号重排 → 移至队尾`,
+        content: `号码 ${callingTicket!.number} 正在叫号中，请先处理。\n\n• 确认到达 → 开始服务，清空叫号区\n• 过号重排 → 移至队尾，清空叫号区`,
         showCancel: false,
         confirmText: '知道了'
       });
+      return;
+    }
+
+    if (waitingTickets.length === 0) {
+      Taro.showToast({ title: '暂无排队客户', icon: 'none' });
       return;
     }
 
@@ -125,14 +146,16 @@ const QueuePage: React.FC = () => {
     const next = callNext();
     if (next) {
       Taro.vibrateShort && Taro.vibrateShort({ type: 'medium' });
-    } else {
-      Taro.showToast({ title: '暂无排队客户', icon: 'none' });
     }
-  };
+  }, [activeCalling, callingTicket, waitingTickets.length, callNext]);
+
+  const showMyTicket = currentTicket
+    && currentTicket.status !== 'served'
+    && currentTicket.status !== 'cancelled';
 
   return (
     <ScrollView scrollY className={styles.page}>
-      {callingTicket && callingTicket.status !== 'served' ? (
+      {activeCalling ? (
         <View className={classnames(styles.callingSection, { [styles.callingFlash]: callingAnimation })}>
           <View className={styles.callingHeader}>
             <Text className={styles.callingTitle}>当前叫号</Text>
@@ -142,28 +165,28 @@ const QueuePage: React.FC = () => {
             </View>
           </View>
           <View className={styles.callingContent}>
-            <Text className={styles.callingNumber}>{callingTicket.number}</Text>
-            {callingTicket.missCount > 0 && (
+            <Text className={styles.callingNumber}>{callingTicket!.number}</Text>
+            {callingTicket!.missCount > 0 && (
               <View className={styles.missBadge}>
-                <Text className={styles.missBadgeText}>过号{callingTicket.missCount}次</Text>
+                <Text className={styles.missBadgeText}>过号{callingTicket!.missCount}次</Text>
               </View>
             )}
           </View>
           <View className={styles.callingInfo}>
             <View className={styles.callingInfoRow}>
               <Text className={styles.callingInfoText}>客户:</Text>
-              <Text className={styles.callingInfoValue}>{callingTicket.customerName}</Text>
+              <Text className={styles.callingInfoValue}>{callingTicket!.customerName}</Text>
             </View>
-            {callingTicket.sealType && (
+            {callingTicket!.sealType && (
               <View className={styles.callingInfoRow}>
                 <Text className={styles.callingInfoText}>类型:</Text>
-                <Text className={styles.callingInfoValue}>{callingTicket.sealType}</Text>
+                <Text className={styles.callingInfoValue}>{callingTicket!.sealType}</Text>
               </View>
             )}
-            {callingTicket.sealContent && (
+            {callingTicket!.sealContent && (
               <View className={styles.callingInfoRow}>
                 <Text className={styles.callingInfoText}>印文:</Text>
-                <Text className={styles.callingInfoValue}>{callingTicket.sealContent}</Text>
+                <Text className={styles.callingInfoValue}>{callingTicket!.sealContent}</Text>
               </View>
             )}
           </View>
@@ -171,14 +194,14 @@ const QueuePage: React.FC = () => {
             <View
               className={styles.cancelBtn}
               style={{ flex: 1, background: 'rgba(255,255,255,0.2)', border: 'none', height: '80rpx' }}
-              onClick={() => handleMarkMissed(callingTicket.id)}
+              onClick={() => handleMarkMissed(callingTicket!.id)}
             >
               <Text style={{ color: '#fff', fontSize: '28rpx' }}>过号重排</Text>
             </View>
             <View
               className={styles.confirmBtn}
               style={{ flex: 1, background: '#fff', height: '80rpx' }}
-              onClick={() => handleConfirmArrival(callingTicket.id)}
+              onClick={() => handleConfirmArrival(callingTicket!.id)}
             >
               <Text style={{ color: '#C8102E', fontSize: '28rpx', fontWeight: 600 }}>确认到达</Text>
             </View>
@@ -207,12 +230,12 @@ const QueuePage: React.FC = () => {
         </View>
       )}
 
-      {callingTicket && callingTicket.status !== 'served' && (
+      {activeCalling && (
         <View className={styles.callNextRow}>
           <View className={styles.callNextBtnSmall} onClick={handleCallNext}>
             <Text className={styles.callNextBtnSmallText}>叫下一号</Text>
           </View>
-          <Text className={styles.callNextHint}>确认到达后可继续叫号</Text>
+          <Text className={styles.callNextHint}>请先处理当前叫号</Text>
         </View>
       )}
 
@@ -235,17 +258,22 @@ const QueuePage: React.FC = () => {
         <Text className={styles.takeTicketText}>立即取号排队</Text>
       </View>
 
-      {currentTicket && (currentTicket.status === 'waiting' || currentTicket.status === 'calling') && (
+      {showMyTicket && (
         <View className={styles.currentTicketSection}>
           <View className={styles.sectionHeader}>
             <Text className={styles.sectionTitle}>我的排队</Text>
-            {currentTicket.status === 'calling' && (
+            {currentTicket!.status === 'calling' && (
               <View className={styles.currentCallingTag}>
                 <Text style={{ color: '#fff', fontSize: '22rpx' }}>正在叫号</Text>
               </View>
             )}
+            {currentTicket!.status === 'waiting' && currentTicket!.missCount > 0 && (
+              <View className={styles.currentMissTag}>
+                <Text style={{ color: '#fff', fontSize: '22rpx' }}>过号{currentTicket!.missCount}次</Text>
+              </View>
+            )}
           </View>
-          <QueueCard ticket={currentTicket} isCurrent />
+          <QueueCard ticket={currentTicket!} isCurrent />
         </View>
       )}
 

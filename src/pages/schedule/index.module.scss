@@ -238,6 +238,40 @@
   color: $color-text-tertiary;
 }
 
+.pendingColor {
+  color: #FA8C16 !important;
+}
+
+.notifiedColor {
+  color: #C8102E !important;
+  animation: pulseAnim 1.5s ease-in-out infinite;
+}
+
+.artisanSlotsCount {
+  font-size: 26rpx;
+  color: #52C41A;
+  font-weight: $font-weight-medium;
+}
+
+.noAvailable {
+  color: #999 !important;
+}
+
+.notifyBadge {
+  margin-top: $spacing-sm;
+  padding: 12rpx 20rpx;
+  background: linear-gradient(135deg, #C8102E 0%, #E63946 100%);
+  border-radius: $radius-sm;
+  display: inline-block;
+  animation: pulseAnim 1.5s ease-in-out infinite;
+}
+
+.notifyBadgeText {
+  font-size: 24rpx;
+  color: #fff;
+  font-weight: $font-weight-medium;
+}
+
 .tipCard {
   background: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, rgba(212, 175, 55, 0.03) 100%);
   border: 2rpx solid rgba(212, 175, 55, 0.2);

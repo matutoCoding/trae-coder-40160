@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, Input, Image } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
@@ -20,25 +20,6 @@ const StandbyPage: React.FC = () => {
     rejectSealDraft,
     releaseExpiredSlots
   } = useApp();
-  const [newlyNotified, setNewlyNotified] = useState<string[]>([]);
-
-  useDidShow(() => {
-    const released = releaseExpiredSlots();
-    if (released.length > 0) {
-      Taro.showToast({
-        title: `${released.length}个档期释放`,
-        icon: 'none',
-        duration: 2000
-      });
-      setTimeout(() => {
-        const notifiedIds = standbyEntries
-          .filter(e => e.status === 'notified')
-          .map(e => e.id);
-        setNewlyNotified(notifiedIds);
-        setTimeout(() => setNewlyNotified([]), 5000);
-      }, 300);
-    }
-  });
 
   const [selectedTab, setSelectedTab] = useState<'standby' | 'drafts'>('standby');
   const [showModal, setShowModal] = useState(false);
@@ -50,11 +31,53 @@ const StandbyPage: React.FC = () => {
     sealContent: '',
     sealType: ''
   });
+  const [lastReleased, setLastReleased] = useState(0);
 
-  const waitingEntries = useMemo(() => standbyEntries.filter(e => e.status === 'waiting' || e.status === 'notified'), [standbyEntries]);
-  const pendingDrafts = useMemo(() => sealDrafts.filter(d => d.status === 'pending' || d.status === 'confirmed'), [sealDrafts]);
+  const checkAndRelease = useCallback(() => {
+    const released = releaseExpiredSlots();
+    if (released.length > 0) {
+      setLastReleased(released.length);
+      Taro.showToast({
+        title: `${released.length}个档期已释放`,
+        icon: 'none',
+        duration: 2000
+      });
+      setTimeout(() => setLastReleased(0), 5000);
+    }
+    return released;
+  }, [releaseExpiredSlots]);
 
-  const handleSubmit = () => {
+  useDidShow(() => {
+    checkAndRelease();
+  });
+
+  const waitingEntries = useMemo(() => {
+    return standbyEntries
+      .filter(e => e.status === 'waiting' || e.status === 'notified')
+      .sort((a, b) => {
+        if (a.status !== b.status) {
+          return a.status === 'notified' ? -1 : 1;
+        }
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      })
+      .map((e, idx, arr) => {
+        const sameArtisan = arr.filter(
+          x => x.artisanId === e.artisanId && x.createdAt <= e.createdAt
+        ).length;
+        return { ...e, position: sameArtisan };
+      });
+  }, [standbyEntries]);
+
+  const pendingDrafts = useMemo(
+    () => sealDrafts.filter(d => d.status === 'pending' || d.status === 'confirmed'),
+    [sealDrafts]
+  );
+
+  const notifiedCount = standbyEntries.filter(e => e.status === 'notified').length;
+  const confirmedCount = standbyEntries.filter(e => e.status === 'confirmed').length;
+  const pendingDraftCount = sealDrafts.filter(d => d.status === 'pending').length;
+
+  const handleSubmit = useCallback(() => {
     if (!formData.customerName.trim()) {
       Taro.showToast({ title: '请输入姓名', icon: 'none' });
       return;
@@ -86,48 +109,77 @@ const StandbyPage: React.FC = () => {
       sealContent: '',
       sealType: ''
     });
-    Taro.showToast({ title: '候补登记成功', icon: 'success' });
-    console.log('[Standby] 候补登记成功 entryId:', entry.id);
-  };
+    Taro.showToast({ title: `候补登记成功·第${entry.position}位`, icon: 'success' });
+  }, [formData, artisans, addStandby]);
 
-  const handleConfirmStandby = (entryId: string) => {
+  const handleConfirmStandby = useCallback((entryId: string) => {
+    const entry = standbyEntries.find(e => e.id === entryId);
+    if (!entry) return;
+
     Taro.showModal({
       title: '确认补位',
-      content: '确定要接受这个补位机会吗？请确保能按时到店。',
+      content: `候补客户：${entry.customerName}\n篆刻师：${entry.artisanName}\n\n确认接受这个补位机会？请确保能按时到店办理。`,
+      confirmText: '确认补位',
       success: (res) => {
         if (res.confirm) {
-          confirmStandby(entryId);
-          Taro.showToast({ title: '补位成功', icon: 'success' });
+          const ok = confirmStandby(entryId);
+          if (ok) {
+            Taro.showToast({ title: '补位成功', icon: 'success' });
+          } else {
+            Taro.showToast({ title: '操作失败，请刷新重试', icon: 'none' });
+          }
         }
       }
     });
-  };
+  }, [standbyEntries, confirmStandby]);
 
-  const handleConfirmDraft = (draftId: string) => {
+  const handleConfirmDraft = useCallback((draftId: string) => {
+    const draft = sealDrafts.find(d => d.id === draftId);
     Taro.showModal({
       title: '确认样稿',
-      content: '确认该印文样稿可以开始篆刻？',
+      content: draft
+        ? `印文：${draft.content}\n风格：${draft.style}\n\n确认该印文样稿可以开始篆刻？`
+        : '确认该印文样稿可以开始篆刻？',
+      confirmText: '确认样稿',
       success: (res) => {
         if (res.confirm) {
-          confirmSealDraft(draftId);
-          Taro.showToast({ title: '样稿已确认', icon: 'success' });
+          const ok = confirmSealDraft(draftId);
+          if (ok) {
+            Taro.showToast({ title: '样稿已确认', icon: 'success' });
+          }
         }
       }
     });
-  };
+  }, [sealDrafts, confirmSealDraft]);
 
-  const handleRejectDraft = (draftId: string) => {
+  const handleRejectDraft = useCallback((draftId: string) => {
+    const draft = sealDrafts.find(d => d.id === draftId);
     Taro.showModal({
       title: '退回样稿',
-      content: '需要修改此样稿吗？请联系客服说明修改意见。',
+      content: draft
+        ? `印文：${draft.content}\n\n需要修改此样稿吗？`
+        : '需要修改此样稿吗？',
+      confirmText: '退回修改',
+      confirmColor: '#FA8C16',
       success: (res) => {
         if (res.confirm) {
-          rejectSealDraft(draftId, '需要修改');
-          Taro.showToast({ title: '已退回', icon: 'none' });
+          Taro.showModal({
+            title: '填写修改意见',
+            editable: true,
+            placeholderText: '请输入修改意见',
+            success: (inputRes) => {
+              if (inputRes.confirm) {
+                const ok = rejectSealDraft(draftId, inputRes.content || '需要修改');
+                if (ok) {
+                  Taro.showToast({ title: '已退回修改', icon: 'none' });
+                }
+              }
+            }
+          });
         }
       }
     });
-  };
+  }, [sealDrafts, rejectSealDraft]);
 
   return (
     <ScrollView scrollY className={styles.page}>
@@ -136,17 +188,35 @@ const StandbyPage: React.FC = () => {
         <Text className={styles.headerDesc}>
           当篆刻师档期约满后，您可以登记候补。如有客户超时未到，系统将自动释放档期并按顺序通知候补客户补位
         </Text>
+        {lastReleased > 0 && (
+          <View className={styles.releaseTip}>
+            <Text style={{ color: '#52C41A', fontSize: 24 }}>
+              ✓ 刚刚自动释放 {lastReleased} 个超时档期，候补客户已收到补位通知
+            </Text>
+          </View>
+        )}
+        {notifiedCount > 0 && (
+          <View className={styles.notifiedAlert}>
+            <Text style={{ color: '#fff', fontSize: 26, fontWeight: 600 }}>
+              🔔 有 {notifiedCount} 位候补客户待确认补位！
+            </Text>
+          </View>
+        )}
         <View className={styles.statsRow}>
           <View className={styles.statsItem}>
-            <Text className={styles.statsNumber}>{waitingEntries.length}</Text>
+            <Text className={classnames(styles.statsNumber, { [styles.statsAlert]: notifiedCount > 0 })}>
+              {waitingEntries.length}
+            </Text>
             <Text className={styles.statsLabel}>候补人数</Text>
           </View>
           <View className={styles.statsItem}>
-            <Text className={styles.statsNumber}>{pendingDrafts.filter(d => d.status === 'pending').length}</Text>
+            <Text className={classnames(styles.statsNumber, { [styles.statsAlert]: pendingDraftCount > 0 })}>
+              {pendingDraftCount}
+            </Text>
             <Text className={styles.statsLabel}>待确认样稿</Text>
           </View>
           <View className={styles.statsItem}>
-            <Text className={styles.statsNumber}>{standbyEntries.filter(e => e.status === 'confirmed').length}</Text>
+            <Text className={styles.statsNumber}>{confirmedCount}</Text>
             <Text className={styles.statsLabel}>已补位</Text>
           </View>
         </View>
@@ -157,7 +227,7 @@ const StandbyPage: React.FC = () => {
           className={classnames(styles.tabItem, {
             [styles.tabItemActive]: selectedTab === 'standby'
           })}
-          onClick={() => setSelectedTab('standby')}
+          onClick={() => { checkAndRelease(); setSelectedTab('standby'); }}
         >
           <Text>候补队列</Text>
         </View>
@@ -165,7 +235,7 @@ const StandbyPage: React.FC = () => {
           className={classnames(styles.tabItem, {
             [styles.tabItemActive]: selectedTab === 'drafts'
           })}
-          onClick={() => setSelectedTab('drafts')}
+          onClick={() => { checkAndRelease(); setSelectedTab('drafts'); }}
         >
           <Text>印文样稿</Text>
         </View>
@@ -180,6 +250,9 @@ const StandbyPage: React.FC = () => {
           {waitingEntries.length === 0 ? (
             <View className={styles.emptyState}>
               <Text className={styles.emptyText}>暂无候补记录</Text>
+              <Text style={{ fontSize: 24, color: '#bbb', marginTop: 8 }}>
+                点击上方"登记候补"添加
+              </Text>
             </View>
           ) : (
             waitingEntries.map(entry => (

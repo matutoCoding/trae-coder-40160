@@ -27,6 +27,22 @@
   line-height: 1.6;
 }
 
+.releaseTip {
+  margin-top: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  background: rgba(255, 255, 255, 0.2);
+  border: 2rpx solid rgba(255, 255, 255, 0.3);
+  border-radius: $radius-sm;
+}
+
+.notifiedAlert {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: linear-gradient(135deg, #C8102E 0%, #E63946 100%);
+  border-radius: $radius-md;
+  animation: pulseAnim 1.5s ease-in-out infinite;
+}
+
 .statsRow {
   display: flex;
   margin-top: $spacing-lg;
@@ -42,6 +58,11 @@
   font-size: $font-size-xxl;
   font-weight: $font-weight-bold;
   color: $color-text-white;
+}
+
+.statsAlert {
+  color: #FFE58F !important;
+  animation: pulseAnim 1.5s ease-in-out infinite;
 }
 
 .statsLabel {

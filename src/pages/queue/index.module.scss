@@ -167,6 +167,12 @@
   animation: pulseAnim 1.5s ease-in-out infinite;
 }
 
+.currentMissTag {
+  padding: 8rpx 20rpx;
+  background: linear-gradient(135deg, #FA8C16 0%, #FFA940 100%);
+  border-radius: $radius-round;
+}
+
 .nextTag {
   position: absolute;
   top: 16rpx;

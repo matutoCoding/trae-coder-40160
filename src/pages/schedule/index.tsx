@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, Input } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
@@ -19,7 +19,13 @@ const DATES = Array.from({ length: 7 }, (_, i) => {
 });
 
 const SchedulePage: React.FC = () => {
-  const { artisans, scheduleSlots, bookSlot, releaseExpiredSlots, standbyEntries } = useApp();
+  const {
+    artisans,
+    scheduleSlots,
+    standbyEntries,
+    bookSlot,
+    releaseExpiredSlots
+  } = useApp();
   const [selectedDate, setSelectedDate] = useState(DATES[0].dateStr);
   const [selectedTab, setSelectedTab] = useState<'all' | 'available'>('all');
   const [showBookModal, setShowBookModal] = useState(false);
@@ -31,7 +37,7 @@ const SchedulePage: React.FC = () => {
   });
   const [lastReleasedCount, setLastReleasedCount] = useState(0);
 
-  useDidShow(() => {
+  const checkAndRelease = useCallback(() => {
     const released = releaseExpiredSlots();
     if (released.length > 0) {
       setLastReleasedCount(released.length);
@@ -42,25 +48,22 @@ const SchedulePage: React.FC = () => {
       });
       setTimeout(() => setLastReleasedCount(0), 5000);
     }
+    return released;
+  }, [releaseExpiredSlots]);
+
+  useDidShow(() => {
+    checkAndRelease();
   });
 
-  const handleDateChange = (dateStr: string) => {
-    const released = releaseExpiredSlots();
+  const handleDateChange = useCallback((dateStr: string) => {
+    checkAndRelease();
     setSelectedDate(dateStr);
-    if (released.length > 0) {
-      setLastReleasedCount(released.length);
-      Taro.showToast({
-        title: `已释放${released.length}个超时预约`,
-        icon: 'none',
-        duration: 1500
-      });
-      setTimeout(() => setLastReleasedCount(0), 5000);
-    }
-  };
+  }, [checkAndRelease]);
 
   const pendingCount = scheduleSlots.filter(s => s.status === 'pending').length;
   const availableToday = scheduleSlots.filter(s => s.date === selectedDate && s.status === 'available').length;
   const standbyActiveCount = standbyEntries.filter(s => s.status === 'waiting' || s.status === 'notified').length;
+  const notifiedCount = standbyEntries.filter(s => s.status === 'notified').length;
 
   const filteredSlots = useMemo(() => {
     let slots = scheduleSlots.filter(s => s.date === selectedDate);
@@ -90,17 +93,21 @@ const SchedulePage: React.FC = () => {
     return `${mins}分${secs}秒`;
   };
 
-  const handleSlotClick = (slotId: string) => {
-    releaseExpiredSlots();
+  const handleSlotClick = useCallback((slotId: string) => {
+    checkAndRelease();
     const slot = scheduleSlots.find(s => s.id === slotId);
     if (!slot) return;
     if (slot.status === 'pending') {
       Taro.showModal({
         title: '该时段待确认',
-        content: `预约人：${slot.customerName}\n剩余确认时间：${getPendingTimeLeft(slot)}\n\n超时未确认将自动释放`,
+        content: `预约人：${slot.customerName}\n剩余确认时间：${getPendingTimeLeft(slot)}\n\n超时未确认将自动释放，并通知候补客户补位`,
         showCancel: false,
         confirmText: '知道了'
       });
+      return;
+    }
+    if (slot.status === 'booked' || slot.status === 'completed') {
+      Taro.showToast({ title: '该时段已预约', icon: 'none' });
       return;
     }
     if (slot.status !== 'available') {
@@ -109,9 +116,9 @@ const SchedulePage: React.FC = () => {
     }
     setSelectedSlot(slotId);
     setShowBookModal(true);
-  };
+  }, [checkAndRelease, scheduleSlots]);
 
-  const handleBook = () => {
+  const handleBook = useCallback(() => {
     if (!formData.customerName.trim()) {
       Taro.showToast({ title: '请输入姓名', icon: 'none' });
       return;
@@ -121,7 +128,7 @@ const SchedulePage: React.FC = () => {
       return;
     }
     if (selectedSlot) {
-      const released = releaseExpiredSlots();
+      const released = checkAndRelease();
       const success = bookSlot(selectedSlot, formData);
       if (success) {
         setShowBookModal(false);
@@ -139,7 +146,7 @@ const SchedulePage: React.FC = () => {
         Taro.showToast({ title: msg, icon: 'none' });
       }
     }
-  };
+  }, [formData, selectedSlot, checkAndRelease, bookSlot]);
 
   const getArtisanById = (id: string) => artisans.find(a => a.id === id);
 
@@ -178,8 +185,16 @@ const SchedulePage: React.FC = () => {
           <Text className={styles.smallStatLabel}>今日可约</Text>
         </View>
         <View className={styles.smallStatCard}>
-          <Text className={styles.smallStatNum}>{pendingCount}</Text>
+          <Text className={classnames(styles.smallStatNum, { [styles.pendingColor]: pendingCount > 0 })}>
+            {pendingCount}
+          </Text>
           <Text className={styles.smallStatLabel}>待确认</Text>
+        </View>
+        <View className={styles.smallStatCard}>
+          <Text className={classnames(styles.smallStatNum, { [styles.notifiedColor]: notifiedCount > 0 })}>
+            {notifiedCount}
+          </Text>
+          <Text className={styles.smallStatLabel}>待补位</Text>
         </View>
         <View className={styles.smallStatCard}>
           <Text className={styles.smallStatNum}>{standbyActiveCount}</Text>
@@ -197,7 +212,12 @@ const SchedulePage: React.FC = () => {
         </Text>
         {lastReleasedCount > 0 && (
           <View className={styles.releaseBadge}>
-            <Text className={styles.releaseBadgeText}>已自动释放 {lastReleasedCount} 个超时档期</Text>
+            <Text className={styles.releaseBadgeText}>✓ 已自动释放 {lastReleasedCount} 个超时档期</Text>
+          </View>
+        )}
+        {notifiedCount > 0 && (
+          <View className={styles.notifyBadge}>
+            <Text className={styles.notifyBadgeText}>🔔 有 {notifiedCount} 位候补客户待确认补位</Text>
           </View>
         )}
       </View>
@@ -207,7 +227,7 @@ const SchedulePage: React.FC = () => {
           className={classnames(styles.tabItem, {
             [styles.tabItemActive]: selectedTab === 'all'
           })}
-          onClick={() => setSelectedTab('all')}
+          onClick={() => { checkAndRelease(); setSelectedTab('all'); }}
         >
           <Text>全部时段</Text>
         </View>
@@ -215,7 +235,7 @@ const SchedulePage: React.FC = () => {
           className={classnames(styles.tabItem, {
             [styles.tabItemActive]: selectedTab === 'available'
           })}
-          onClick={() => setSelectedTab('available')}
+          onClick={() => { checkAndRelease(); setSelectedTab('available'); }}
         >
           <Text>可预约时段</Text>
         </View>
@@ -246,8 +266,10 @@ const SchedulePage: React.FC = () => {
                     </View>
                   )}
                 </View>
-                <Text className={styles.artisanSlotsCount}>
-                  {availableCount} 个时段可约
+                <Text className={classnames(styles.artisanSlotsCount, {
+                  [styles.noAvailable]: availableCount === 0
+                })}>
+                  {availableCount > 0 ? `${availableCount} 个时段可约` : '今日已满'}
                 </Text>
               </View>
               <View className={styles.slotList}>
