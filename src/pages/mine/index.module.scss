@@ -91,37 +91,17 @@
   margin-bottom: $spacing-md;
 }
 
-.historyItem {
-  background: $color-bg-card;
-  border-radius: $radius-lg;
-  padding: $spacing-lg;
-  margin-bottom: $spacing-md;
-  box-shadow: $shadow-card;
-}
-
-.historyHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: $spacing-sm;
-}
-
 .historyTitle {
   font-size: $font-size-md;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
 }
 
-.historyStatus {
-  font-size: $font-size-xs;
-  padding: 4rpx 16rpx;
-  border-radius: $radius-sm;
-}
-
 .historyDate {
   font-size: $font-size-xs;
   color: $color-text-tertiary;
-  margin-bottom: $spacing-sm;
+  margin-top: 6rpx;
+  margin-bottom: 6rpx;
 }
 
 .historyDetails {
@@ -183,6 +163,84 @@
 .menuArrow {
   font-size: $font-size-lg;
   color: $color-text-tertiary;
+}
+
+.dataStatusCard {
+  background: linear-gradient(135deg, rgba(24, 144, 255, 0.05) 0%, rgba(24, 144, 255, 0.02) 100%);
+  border: 2rpx solid rgba(24, 144, 255, 0.2);
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin: 0 $page-padding $spacing-lg;
+  display: flex;
+  align-items: center;
+}
+
+.dataStatusTitle {
+  display: block;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: #1890FF;
+  margin-bottom: 8rpx;
+}
+
+.dataStatusDesc {
+  display: block;
+  font-size: 24rpx;
+  color: $color-text-secondary;
+  line-height: 1.5;
+}
+
+.dataStatusWarn {
+  display: block;
+  font-size: 24rpx;
+  color: #FA8C16;
+  margin-top: 8rpx;
+}
+
+.resetBtn {
+  padding: 16rpx 28rpx;
+  background: linear-gradient(135deg, #C8102E 0%, #960B22 100%);
+  border-radius: $radius-button;
+  box-shadow: 0 4rpx 12rpx rgba(200, 16, 46, 0.3);
+}
+
+.resetBtnText {
+  font-size: 24rpx;
+  color: #fff;
+  font-weight: $font-weight-medium;
+}
+
+.historyEmpty {
+  padding: $spacing-xl 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.historyEmptyText {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.historyItem {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-md;
+  box-shadow: $shadow-card;
+  display: flex;
+  gap: $spacing-md;
+}
+
+.historyIconWrap {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: $radius-round;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .missedSection {

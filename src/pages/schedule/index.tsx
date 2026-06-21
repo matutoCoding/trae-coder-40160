@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
 import classnames from 'classnames';
 import { useApp } from '@/store/AppContext';
@@ -19,7 +19,7 @@ const DATES = Array.from({ length: 7 }, (_, i) => {
 });
 
 const SchedulePage: React.FC = () => {
-  const { artisans, scheduleSlots, bookSlot, releaseExpiredSlots } = useApp();
+  const { artisans, scheduleSlots, bookSlot, releaseExpiredSlots, standbyEntries } = useApp();
   const [selectedDate, setSelectedDate] = useState(DATES[0].dateStr);
   const [selectedTab, setSelectedTab] = useState<'all' | 'available'>('all');
   const [showBookModal, setShowBookModal] = useState(false);
@@ -29,6 +29,38 @@ const SchedulePage: React.FC = () => {
     customerPhone: '',
     sealContent: ''
   });
+  const [lastReleasedCount, setLastReleasedCount] = useState(0);
+
+  useDidShow(() => {
+    const released = releaseExpiredSlots();
+    if (released.length > 0) {
+      setLastReleasedCount(released.length);
+      Taro.showToast({
+        title: `已释放${released.length}个超时预约`,
+        icon: 'none',
+        duration: 2000
+      });
+      setTimeout(() => setLastReleasedCount(0), 5000);
+    }
+  });
+
+  const handleDateChange = (dateStr: string) => {
+    const released = releaseExpiredSlots();
+    setSelectedDate(dateStr);
+    if (released.length > 0) {
+      setLastReleasedCount(released.length);
+      Taro.showToast({
+        title: `已释放${released.length}个超时预约`,
+        icon: 'none',
+        duration: 1500
+      });
+      setTimeout(() => setLastReleasedCount(0), 5000);
+    }
+  };
+
+  const pendingCount = scheduleSlots.filter(s => s.status === 'pending').length;
+  const availableToday = scheduleSlots.filter(s => s.date === selectedDate && s.status === 'available').length;
+  const standbyActiveCount = standbyEntries.filter(s => s.status === 'waiting' || s.status === 'notified').length;
 
   const filteredSlots = useMemo(() => {
     let slots = scheduleSlots.filter(s => s.date === selectedDate);
@@ -49,8 +81,32 @@ const SchedulePage: React.FC = () => {
     return grouped;
   }, [filteredSlots]);
 
+  const getPendingTimeLeft = (slot) => {
+    if (!slot.expiresAt) return '';
+    const left = new Date(slot.expiresAt).getTime() - Date.now();
+    if (left <= 0) return '即将释放';
+    const mins = Math.floor(left / 60000);
+    const secs = Math.floor((left % 60000) / 1000);
+    return `${mins}分${secs}秒`;
+  };
+
   const handleSlotClick = (slotId: string) => {
     releaseExpiredSlots();
+    const slot = scheduleSlots.find(s => s.id === slotId);
+    if (!slot) return;
+    if (slot.status === 'pending') {
+      Taro.showModal({
+        title: '该时段待确认',
+        content: `预约人：${slot.customerName}\n剩余确认时间：${getPendingTimeLeft(slot)}\n\n超时未确认将自动释放`,
+        showCancel: false,
+        confirmText: '知道了'
+      });
+      return;
+    }
+    if (slot.status !== 'available') {
+      Taro.showToast({ title: '该时段不可预约', icon: 'none' });
+      return;
+    }
     setSelectedSlot(slotId);
     setShowBookModal(true);
   };
@@ -65,14 +121,22 @@ const SchedulePage: React.FC = () => {
       return;
     }
     if (selectedSlot) {
+      const released = releaseExpiredSlots();
       const success = bookSlot(selectedSlot, formData);
       if (success) {
         setShowBookModal(false);
         setFormData({ customerName: '', customerPhone: '', sealContent: '' });
-        Taro.showToast({ title: '预约成功，请15分钟内到店确认', icon: 'none' });
-        console.log('[Schedule] 预约成功 slotId:', selectedSlot);
+        Taro.showModal({
+          title: '预约成功',
+          content: '请在15分钟内到店确认身份。\n\n超时未到将：\n① 自动释放该档期\n② 通知候补客户补位',
+          showCancel: false,
+          confirmText: '我知道了'
+        });
       } else {
-        Taro.showToast({ title: '该时段已被预约', icon: 'none' });
+        const msg = released.length > 0
+          ? `已释放${released.length}个超时档期，请重试`
+          : '该时段已被预约，请选择其他时段';
+        Taro.showToast({ title: msg, icon: 'none' });
       }
     }
   };
@@ -88,7 +152,7 @@ const SchedulePage: React.FC = () => {
             className={classnames(styles.dateItem, {
               [styles.dateItemActive]: selectedDate === d.dateStr
             })}
-            onClick={() => setSelectedDate(d.dateStr)}
+            onClick={() => handleDateChange(d.dateStr)}
           >
             <Text
               className={classnames(styles.dateDay, {
@@ -108,10 +172,34 @@ const SchedulePage: React.FC = () => {
         ))}
       </View>
 
+      <View className={styles.statsRow}>
+        <View className={styles.smallStatCard}>
+          <Text className={styles.smallStatNum}>{availableToday}</Text>
+          <Text className={styles.smallStatLabel}>今日可约</Text>
+        </View>
+        <View className={styles.smallStatCard}>
+          <Text className={styles.smallStatNum}>{pendingCount}</Text>
+          <Text className={styles.smallStatLabel}>待确认</Text>
+        </View>
+        <View className={styles.smallStatCard}>
+          <Text className={styles.smallStatNum}>{standbyActiveCount}</Text>
+          <Text className={styles.smallStatLabel}>候补中</Text>
+        </View>
+      </View>
+
       <View className={styles.tipCard}>
+        <View className={styles.tipHeader}>
+          <Text className={styles.tipIcon}>⏰</Text>
+          <Text className={styles.tipTitle}>超时自动释放机制</Text>
+        </View>
         <Text className={styles.tipText}>
-          💡 预约后请在15分钟内到店确认，超时未到档期将自动释放并通知候补客户
+          预约后15分钟内未到店确认，档期自动释放并通知下一位候补客户补位
         </Text>
+        {lastReleasedCount > 0 && (
+          <View className={styles.releaseBadge}>
+            <Text className={styles.releaseBadgeText}>已自动释放 {lastReleasedCount} 个超时档期</Text>
+          </View>
+        )}
       </View>
 
       <View className={styles.tabs}>
@@ -141,15 +229,23 @@ const SchedulePage: React.FC = () => {
         Object.entries(slotsByArtisan).map(([artisanId, slots]) => {
           const artisan = getArtisanById(artisanId);
           const availableCount = slots.filter(s => s.status === 'available').length;
+          const pendingCountForArtisan = slots.filter(s => s.status === 'pending').length;
           return (
             <View key={artisanId} className={styles.artisanSection}>
               {artisan && (
                 <ArtisanCard artisan={artisan} />
               )}
               <View className={styles.artisanHeader}>
-                <Text className={styles.artisanName}>
-                  {artisan?.name || '篆刻师'} 的档期
-                </Text>
+                <View style={{ display: 'flex', alignItems: 'center' }}>
+                  <Text className={styles.artisanName}>
+                    {artisan?.name || '篆刻师'} 的档期
+                  </Text>
+                  {pendingCountForArtisan > 0 && (
+                    <View className={styles.pendingMiniBadge}>
+                      <Text style={{ color: '#fff', fontSize: 20 }}>{pendingCountForArtisan}待确认</Text>
+                    </View>
+                  )}
+                </View>
                 <Text className={styles.artisanSlotsCount}>
                   {availableCount} 个时段可约
                 </Text>
@@ -203,6 +299,12 @@ const SchedulePage: React.FC = () => {
                 value={formData.sealContent}
                 onInput={(e) => setFormData({ ...formData, sealContent: e.detail.value })}
               />
+            </View>
+
+            <View className={styles.warningBox}>
+              <Text className={styles.warningText}>
+                ⚠️ 请务必在预约时段内准时到店，超时15分钟未确认将自动取消并释放档期
+              </Text>
             </View>
 
             <View className={styles.modalButtons}>

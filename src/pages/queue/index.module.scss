@@ -27,13 +27,169 @@
   font-weight: $font-weight-semibold;
 }
 
-.callingStatus {
+.callingStatusPulse {
+  display: flex;
+  align-items: center;
   background: rgba(255, 255, 255, 0.2);
   padding: 8rpx 24rpx;
   border-radius: $radius-round;
+}
+
+.pulseDot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: $radius-round;
+  background: #fff;
+  margin-right: 12rpx;
+  animation: pulseAnim 1.5s ease-in-out infinite;
+}
+
+@keyframes pulseAnim {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
+}
+
+.callingStatus {
   font-size: $font-size-sm;
   color: $color-text-white;
   font-weight: $font-weight-medium;
+}
+
+.callingFlash {
+  animation: flashAnim 0.6s ease-in-out 2;
+}
+
+@keyframes flashAnim {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; transform: scale(1.01); }
+}
+
+.missBadge {
+  margin-left: 24rpx;
+  padding: 12rpx 24rpx;
+  background: rgba(255, 200, 0, 0.95);
+  border-radius: $radius-round;
+}
+
+.missBadgeText {
+  font-size: 26rpx;
+  color: #663300;
+  font-weight: $font-weight-semibold;
+}
+
+.noCallingSection {
+  margin-top: $spacing-lg;
+  margin-bottom: $spacing-lg;
+  padding: $spacing-xl;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  box-shadow: $shadow-card;
+  border: 4rpx dashed rgba(200, 16, 46, 0.2);
+}
+
+.noCallingContent {
+  display: flex;
+  align-items: center;
+  margin-bottom: $spacing-lg;
+}
+
+.noCallingTitle {
+  display: block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: 8rpx;
+}
+
+.noCallingSubtitle {
+  display: block;
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.callNextBtn {
+  width: 100%;
+  height: 100rpx;
+  background: linear-gradient(135deg, $color-gold 0%, #E8C972 100%);
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8rpx 24rpx rgba(212, 175, 55, 0.35);
+
+  &:active {
+    transform: scale(0.99);
+  }
+}
+
+.callNextText {
+  font-size: 36rpx;
+  font-weight: $font-weight-bold;
+  color: #663300;
+  letter-spacing: 12rpx;
+}
+
+.callNextRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 $spacing-md;
+  margin-top: -8rpx;
+  margin-bottom: $spacing-lg;
+}
+
+.callNextBtnSmall {
+  padding: 16rpx 36rpx;
+  background: linear-gradient(135deg, $color-gold 0%, #E8C972 100%);
+  border-radius: $radius-button;
+  box-shadow: 0 4rpx 16rpx rgba(212, 175, 55, 0.3);
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.callNextBtnSmallText {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: #663300;
+}
+
+.callNextHint {
+  font-size: 24rpx;
+  color: $color-text-tertiary;
+}
+
+.currentCallingTag {
+  padding: 8rpx 20rpx;
+  background: $color-primary;
+  border-radius: $radius-round;
+  animation: pulseAnim 1.5s ease-in-out infinite;
+}
+
+.nextTag {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  padding: 6rpx 18rpx;
+  background: linear-gradient(135deg, #52C41A 0%, #73D13D 100%);
+  border-radius: $radius-round;
+  z-index: 2;
+  box-shadow: 0 2rpx 8rpx rgba(82, 196, 26, 0.3);
+}
+
+.sectionCount {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+  padding: 6rpx 20rpx;
+  background: rgba(200, 16, 46, 0.06);
+  border-radius: $radius-round;
+}
+
+.emptyHint {
+  font-size: $font-size-sm;
+  color: $color-text-hint;
+  margin-top: $spacing-xs;
 }
 
 .callingContent {

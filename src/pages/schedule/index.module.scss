@@ -209,6 +209,35 @@
   font-weight: $font-weight-semibold;
 }
 
+.statsRow {
+  display: flex;
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+}
+
+.smallStatCard {
+  flex: 1;
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  padding: $spacing-md $spacing-sm;
+  text-align: center;
+  box-shadow: $shadow-card;
+}
+
+.smallStatNum {
+  display: block;
+  font-size: 44rpx;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  margin-bottom: 4rpx;
+}
+
+.smallStatLabel {
+  display: block;
+  font-size: 24rpx;
+  color: $color-text-tertiary;
+}
+
 .tipCard {
   background: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, rgba(212, 175, 55, 0.03) 100%);
   border: 2rpx solid rgba(212, 175, 55, 0.2);
@@ -217,10 +246,41 @@
   margin-bottom: $spacing-lg;
 }
 
+.tipHeader {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.tipIcon {
+  font-size: 32rpx;
+  margin-right: 12rpx;
+}
+
+.tipTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: #996600;
+}
+
 .tipText {
   font-size: $font-size-sm;
   color: $color-text-secondary;
   line-height: 1.6;
+}
+
+.releaseBadge {
+  margin-top: $spacing-sm;
+  padding: 12rpx 20rpx;
+  background: linear-gradient(135deg, #52C41A 0%, #73D13D 100%);
+  border-radius: $radius-sm;
+  display: inline-block;
+}
+
+.releaseBadgeText {
+  font-size: 24rpx;
+  color: #fff;
+  font-weight: $font-weight-medium;
 }
 
 .emptyState {
@@ -234,4 +294,25 @@
 .emptyText {
   font-size: $font-size-md;
   color: $color-text-tertiary;
+}
+
+.pendingMiniBadge {
+  margin-left: 16rpx;
+  padding: 6rpx 14rpx;
+  background: linear-gradient(135deg, #FA8C16 0%, #FFA940 100%);
+  border-radius: $radius-round;
+}
+
+.warningBox {
+  margin-top: $spacing-md;
+  padding: $spacing-md;
+  background: rgba(250, 173, 20, 0.08);
+  border: 2rpx solid rgba(250, 173, 20, 0.2);
+  border-radius: $radius-sm;
+}
+
+.warningText {
+  font-size: 24rpx;
+  color: #D48806;
+  line-height: 1.5;
 }

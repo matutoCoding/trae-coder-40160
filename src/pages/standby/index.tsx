@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, ScrollView, Input, Image } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import styles from './index.module.scss';
 import classnames from 'classnames';
 import { useApp } from '@/store/AppContext';
@@ -17,8 +17,28 @@ const StandbyPage: React.FC = () => {
     addStandby,
     confirmStandby,
     confirmSealDraft,
-    rejectSealDraft
+    rejectSealDraft,
+    releaseExpiredSlots
   } = useApp();
+  const [newlyNotified, setNewlyNotified] = useState<string[]>([]);
+
+  useDidShow(() => {
+    const released = releaseExpiredSlots();
+    if (released.length > 0) {
+      Taro.showToast({
+        title: `${released.length}个档期释放`,
+        icon: 'none',
+        duration: 2000
+      });
+      setTimeout(() => {
+        const notifiedIds = standbyEntries
+          .filter(e => e.status === 'notified')
+          .map(e => e.id);
+        setNewlyNotified(notifiedIds);
+        setTimeout(() => setNewlyNotified([]), 5000);
+      }, 300);
+    }
+  });
 
   const [selectedTab, setSelectedTab] = useState<'standby' | 'drafts'>('standby');
   const [showModal, setShowModal] = useState(false);
